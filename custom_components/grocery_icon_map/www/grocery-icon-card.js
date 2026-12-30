@@ -7,17 +7,20 @@
  * versehen - standardmäßig per Emoji (volle Lebensmittel-Abdeckung, kein
  * Download, keine Lizenz), optional per MDI-Icon. Rein clientseitig.
  *
- * Konfiguration (YAML, kein visueller Editor):
+ * Konfiguration (im visuellen Editor oder per YAML):
  *
  * type: custom:grocery-icon-card
- * icon_sensor: sensor.grocery_icon_map_zuordnungen   # optional
- * icon_style: emoji   # "emoji" (Standard) oder "mdi" - nur Fallback, siehe unten
- * default_view: flat   # "flat" (Standard) oder "category" - Startansicht beim Laden
+ * entities:                 # jede todo-Entität, egal aus welcher Integration
+ *   - todo.einkaufsliste
+ *   - todo.mealie_einkaufsliste
+ * default_view: flat        # "flat" (Standard) oder "category"
+ * icon_style: emoji         # "emoji" (Standard) oder "mdi"
+ * icon_sensor: sensor.grocery_icon_map_zuordnungen   # wird sonst selbst gefunden
+ *
+ * Mit eigenen Namen für die Reiter (bisherige Schreibweise, gilt weiter):
  * lists:
  *   - entity: todo.einkaufsliste
  *     name: Bring
- *   - entity: todo.mealie_einkaufsliste
- *     name: Mealie
  *
  * icon_sensor (optional):
  * Wenn die begleitende "Grocery Icon Map"-Integration installiert ist, wird
@@ -43,123 +46,117 @@
  */
 
 // -----------------------------------------------------------------------
-// Lokale Stichwort -> Symbol Zuordnung (Deutsch, erweiterbar), je einmal für
-// Emoji (Standard) und MDI (Option). Gleiche Reihenfolge/Keys in beiden.
+// Eingebaute Stichwort-Tabelle (Deutsch, erweiterbar). Eine Zeile je Produkt:
+// Stichwörter, Emoji, MDI-Icon, Kategorie. Mehrzahl ("Birnen", "Äpfel") und
+// zusammengesetzte Wörter ("Kirschtomaten") erkennt matchScore() selbst, sie
+// müssen hier nicht stehen. Kategorien wie in der Integration (const.py).
 // -----------------------------------------------------------------------
-const ICON_RULES_EMOJI = [
-  { keys: ["vollmilch", "milch"], icon: "🥛" },
-  { keys: ["butter"], icon: "🧈" },
-  { keys: ["joghurt", "yoghurt", "quark", "müsli", "muesli", "cornflakes"], icon: "🥣" },
-  { keys: ["sahne", "schlagsahne"], icon: "🥛" },
-  { keys: ["käse", "kaese", "gouda", "emmentaler"], icon: "🧀" },
-  { keys: ["ei", "eier"], icon: "🥚" },
-  { keys: ["brot", "brötchen", "broetchen", "baguette"], icon: "🍞" },
-  { keys: ["croissant"], icon: "🥐" },
-  { keys: ["mehl"], icon: "🌾" },
-  { keys: ["apfel", "äpfel", "aepfel"], icon: "🍎" },
-  { keys: ["birne"], icon: "🍐" },
-  { keys: ["banane"], icon: "🍌" },
-  { keys: ["traube", "weintrauben"], icon: "🍇" },
-  { keys: ["kirsche"], icon: "🍒" },
-  { keys: ["zitrone"], icon: "🍋" },
-  { keys: ["orange", "apfelsine"], icon: "🍊" },
-  { keys: ["wassermelone"], icon: "🍉" },
-  { keys: ["ananas"], icon: "🍍" },
-  { keys: ["avocado"], icon: "🥑" },
-  { keys: ["kartoffel"], icon: "🥔" },
-  { keys: ["karotte", "möhre", "moehre"], icon: "🥕" },
-  { keys: ["zwiebel"], icon: "🧅" },
-  { keys: ["knoblauch"], icon: "🧄" },
-  { keys: ["tomate"], icon: "🍅" },
-  { keys: ["salat"], icon: "🥬" },
-  { keys: ["paprika"], icon: "🫑" },
-  { keys: ["gurke"], icon: "🥒" },
-  { keys: ["pilz", "champignon"], icon: "🍄" },
-  { keys: ["hähnchen", "haehnchen", "huhn", "geflügel", "gefluegel"], icon: "🍗" },
-  { keys: ["hackfleisch", "rind", "schwein", "fleisch"], icon: "🥩" },
-  { keys: ["wurst", "salami", "schinken"], icon: "🌭" },
-  { keys: ["fisch", "lachs", "thunfisch"], icon: "🐟" },
-  { keys: ["wasser", "mineralwasser"], icon: "💧" },
-  { keys: ["saft"], icon: "🧃" },
-  { keys: ["kaffee"], icon: "☕" },
-  { keys: ["tee"], icon: "🍵" },
-  { keys: ["bier"], icon: "🍺" },
-  { keys: ["wein"], icon: "🍷" },
-  { keys: ["nudel", "pasta", "spaghetti"], icon: "🍝" },
-  { keys: ["reis"], icon: "🍚" },
-  { keys: ["zucker"], icon: "🧊" },
-  { keys: ["salz"], icon: "🧂" },
-  { keys: ["öl", "oel", "olivenöl", "olivenoel"], icon: "🫒" },
-  { keys: ["schokolade"], icon: "🍫" },
-  { keys: ["keks", "kekse", "cookie"], icon: "🍪" },
-  { keys: ["kuchen"], icon: "🍰" },
-  { keys: ["eis"], icon: "🍨" },
-  { keys: ["marmelade", "honig"], icon: "🍯" },
-  { keys: ["katzenfutter", "hundefutter", "tierfutter"], icon: "🐾" },
-  { keys: ["toilettenpapier", "klopapier"], icon: "🧻" },
-  { keys: ["spülmittel", "spuelmittel", "putzmittel"], icon: "🧽" },
-  { keys: ["waschmittel"], icon: "🧴" },
-  { keys: ["zahnpasta", "zahnbürste"], icon: "🪥" },
-];
-
-const ICON_RULES_MDI = [
-  { keys: ["vollmilch", "milch"], icon: "mdi:cup" },
-  { keys: ["butter"], icon: "mdi:food-variant" },
-  { keys: ["joghurt", "yoghurt", "quark", "müsli", "muesli", "cornflakes"], icon: "mdi:bowl-mix" },
-  { keys: ["sahne", "schlagsahne"], icon: "mdi:cup-outline" },
-  { keys: ["käse", "kaese", "gouda", "emmentaler"], icon: "mdi:cheese" },
-  { keys: ["ei", "eier"], icon: "mdi:egg" },
-  { keys: ["brot", "brötchen", "broetchen", "baguette"], icon: "mdi:bread-slice" },
-  { keys: ["croissant"], icon: "mdi:food-croissant" },
-  { keys: ["mehl"], icon: "mdi:barley" },
-  { keys: ["apfel", "äpfel", "aepfel"], icon: "mdi:food-apple" },
-  { keys: ["birne"], icon: "mdi:fruit-pear" },
-  { keys: ["banane"], icon: "mdi:food-apple-outline" },
-  { keys: ["traube", "weintrauben"], icon: "mdi:fruit-grapes" },
-  { keys: ["kirsche"], icon: "mdi:fruit-cherries" },
-  { keys: ["zitrone"], icon: "mdi:fruit-citrus" },
-  { keys: ["orange", "apfelsine"], icon: "mdi:fruit-citrus" },
-  { keys: ["wassermelone"], icon: "mdi:fruit-watermelon" },
-  { keys: ["ananas"], icon: "mdi:fruit-pineapple" },
-  { keys: ["avocado"], icon: "mdi:food-apple-outline" },
-  { keys: ["kartoffel"], icon: "mdi:sack-outline" },
-  { keys: ["karotte", "möhre", "moehre"], icon: "mdi:carrot" },
-  { keys: ["zwiebel"], icon: "mdi:circle-outline" },
-  { keys: ["knoblauch"], icon: "mdi:circle-outline" },
-  { keys: ["tomate"], icon: "mdi:fruit-watermelon" },
-  { keys: ["salat"], icon: "mdi:food-apple-outline" },
-  { keys: ["paprika"], icon: "mdi:chili-mild" },
-  { keys: ["gurke"], icon: "mdi:food-apple-outline" },
-  { keys: ["pilz", "champignon"], icon: "mdi:mushroom" },
-  { keys: ["hähnchen", "haehnchen", "huhn", "geflügel", "gefluegel"], icon: "mdi:food-drumstick" },
-  { keys: ["hackfleisch", "rind", "schwein", "fleisch"], icon: "mdi:food-steak" },
-  { keys: ["wurst", "salami", "schinken"], icon: "mdi:sausage" },
-  { keys: ["fisch", "lachs", "thunfisch"], icon: "mdi:fish" },
-  { keys: ["wasser", "mineralwasser"], icon: "mdi:cup-water" },
-  { keys: ["saft"], icon: "mdi:cup" },
-  { keys: ["kaffee"], icon: "mdi:coffee" },
-  { keys: ["tee"], icon: "mdi:tea" },
-  { keys: ["bier"], icon: "mdi:beer" },
-  { keys: ["wein"], icon: "mdi:bottle-wine" },
-  { keys: ["nudel", "pasta", "spaghetti"], icon: "mdi:pasta" },
-  { keys: ["reis"], icon: "mdi:rice" },
-  { keys: ["zucker"], icon: "mdi:cube-outline" },
-  { keys: ["salz"], icon: "mdi:shaker-outline" },
-  { keys: ["öl", "oel", "olivenöl", "olivenoel"], icon: "mdi:oil" },
-  { keys: ["schokolade"], icon: "mdi:candy-outline" },
-  { keys: ["keks", "kekse", "cookie"], icon: "mdi:cookie" },
-  { keys: ["kuchen"], icon: "mdi:cupcake" },
-  { keys: ["eis"], icon: "mdi:ice-cream" },
-  { keys: ["marmelade", "honig"], icon: "mdi:beehive-outline" },
-  { keys: ["katzenfutter", "hundefutter", "tierfutter"], icon: "mdi:dog-side" },
-  { keys: ["toilettenpapier", "klopapier"], icon: "mdi:paper-roll" },
-  { keys: ["spülmittel", "spuelmittel", "putzmittel"], icon: "mdi:spray-bottle" },
-  { keys: ["waschmittel"], icon: "mdi:washing-machine" },
-  { keys: ["zahnpasta", "zahnbürste"], icon: "mdi:tooth" },
+const ICON_RULES = [
+  // Milchprodukte
+  { keys: ["milch", "vollmilch"], emoji: "🥛", mdi: "mdi:cup", category: "Milchprodukte" },
+  { keys: ["butter", "margarine"], emoji: "🧈", mdi: "mdi:food-variant", category: "Milchprodukte" },
+  { keys: ["joghurt", "yoghurt", "jogurt", "quark", "skyr"], emoji: "🥣", mdi: "mdi:bowl-mix", category: "Milchprodukte" },
+  { keys: ["sahne", "schmand", "creme fraiche", "crème fraîche"], emoji: "🥛", mdi: "mdi:cup-outline", category: "Milchprodukte" },
+  { keys: ["käse", "gouda", "emmentaler", "mozzarella", "parmesan", "feta"], emoji: "🧀", mdi: "mdi:cheese", category: "Milchprodukte" },
+  { keys: ["ei", "eier"], emoji: "🥚", mdi: "mdi:egg", category: "Milchprodukte" },
+  // Backwaren
+  { keys: ["brot", "brötchen", "baguette", "toast"], emoji: "🍞", mdi: "mdi:bread-slice", category: "Backwaren" },
+  { keys: ["croissant"], emoji: "🥐", mdi: "mdi:food-croissant", category: "Backwaren" },
+  { keys: ["mehl", "stärke", "grieß", "haferflocken"], emoji: "🌾", mdi: "mdi:barley", category: "Backwaren" },
+  { keys: ["hefe", "backpulver", "natron"], emoji: "🍞", mdi: "mdi:shaker-outline", category: "Backwaren" },
+  // Obst
+  { keys: ["apfel"], emoji: "🍎", mdi: "mdi:food-apple", category: "Obst" },
+  { keys: ["birne"], emoji: "🍐", mdi: "mdi:fruit-pear", category: "Obst" },
+  { keys: ["banane"], emoji: "🍌", mdi: "mdi:food-apple-outline", category: "Obst" },
+  { keys: ["traube"], emoji: "🍇", mdi: "mdi:fruit-grapes", category: "Obst" },
+  { keys: ["kirsche"], emoji: "🍒", mdi: "mdi:fruit-cherries", category: "Obst" },
+  { keys: ["erdbeere"], emoji: "🍓", mdi: "mdi:food-apple-outline", category: "Obst" },
+  { keys: ["beere"], emoji: "🫐", mdi: "mdi:food-apple-outline", category: "Obst" },
+  { keys: ["zitrone", "limette"], emoji: "🍋", mdi: "mdi:fruit-citrus", category: "Obst" },
+  { keys: ["orange", "apfelsine", "mandarine", "clementine"], emoji: "🍊", mdi: "mdi:fruit-citrus", category: "Obst" },
+  { keys: ["melone"], emoji: "🍈", mdi: "mdi:fruit-watermelon", category: "Obst" },
+  { keys: ["wassermelone"], emoji: "🍉", mdi: "mdi:fruit-watermelon", category: "Obst" },
+  { keys: ["ananas"], emoji: "🍍", mdi: "mdi:fruit-pineapple", category: "Obst" },
+  { keys: ["avocado"], emoji: "🥑", mdi: "mdi:food-apple-outline", category: "Obst" },
+  { keys: ["pfirsich", "nektarine", "aprikose"], emoji: "🍑", mdi: "mdi:food-apple-outline", category: "Obst" },
+  { keys: ["mango"], emoji: "🥭", mdi: "mdi:food-apple-outline", category: "Obst" },
+  { keys: ["kiwi"], emoji: "🥝", mdi: "mdi:food-apple-outline", category: "Obst" },
+  // Gemüse
+  { keys: ["kartoffel"], emoji: "🥔", mdi: "mdi:sack-outline", category: "Gemüse" },
+  { keys: ["süßkartoffel"], emoji: "🍠", mdi: "mdi:sack-outline", category: "Gemüse" },
+  { keys: ["karotte", "möhre"], emoji: "🥕", mdi: "mdi:carrot", category: "Gemüse" },
+  { keys: ["zwiebel", "schalotte"], emoji: "🧅", mdi: "mdi:circle-outline", category: "Gemüse" },
+  { keys: ["knoblauch"], emoji: "🧄", mdi: "mdi:circle-outline", category: "Gemüse" },
+  { keys: ["tomate"], emoji: "🍅", mdi: "mdi:food-apple-outline", category: "Gemüse" },
+  { keys: ["salat", "rucola", "spinat", "mangold", "lauch", "porree", "kohl", "wirsing"], emoji: "🥬", mdi: "mdi:leaf", category: "Gemüse" },
+  { keys: ["brokkoli", "broccoli", "blumenkohl", "rosenkohl"], emoji: "🥦", mdi: "mdi:sprout", category: "Gemüse" },
+  { keys: ["paprika"], emoji: "🫑", mdi: "mdi:chili-mild", category: "Gemüse" },
+  { keys: ["chili", "peperoni"], emoji: "🌶️", mdi: "mdi:chili-hot", category: "Gemüse" },
+  { keys: ["gurke", "zucchini"], emoji: "🥒", mdi: "mdi:food-apple-outline", category: "Gemüse" },
+  { keys: ["aubergine"], emoji: "🍆", mdi: "mdi:food-apple-outline", category: "Gemüse" },
+  { keys: ["mais"], emoji: "🌽", mdi: "mdi:corn", category: "Gemüse" },
+  { keys: ["kürbis", "butternut"], emoji: "🎃", mdi: "mdi:food-apple-outline", category: "Gemüse" },
+  { keys: ["pilz", "champignon"], emoji: "🍄", mdi: "mdi:mushroom", category: "Gemüse" },
+  { keys: ["ingwer"], emoji: "🫚", mdi: "mdi:sprout", category: "Gemüse" },
+  { keys: ["petersilie", "basilikum", "schnittlauch", "koriander", "kräuter", "rosmarin", "thymian", "oregano", "dill", "minze"], emoji: "🌿", mdi: "mdi:leaf", category: "Gewürze & Öle" },
+  // Fleisch, Fisch, pflanzliches Eiweiß
+  { keys: ["hähnchen", "huhn", "geflügel", "pute"], emoji: "🍗", mdi: "mdi:food-drumstick", category: "Fleisch & Wurst" },
+  { keys: ["fleisch", "hackfleisch", "gehacktes", "rind", "schwein", "steak", "schnitzel"], emoji: "🥩", mdi: "mdi:food-steak", category: "Fleisch & Wurst" },
+  { keys: ["speck", "bacon"], emoji: "🥓", mdi: "mdi:food-steak", category: "Fleisch & Wurst" },
+  { keys: ["wurst", "würstchen", "salami", "schinken"], emoji: "🌭", mdi: "mdi:sausage", category: "Fleisch & Wurst" },
+  { keys: ["fisch", "lachs", "forelle"], emoji: "🐟", mdi: "mdi:fish", category: "Fisch" },
+  { keys: ["garnele", "shrimp"], emoji: "🦐", mdi: "mdi:fish", category: "Fisch" },
+  { keys: ["tofu"], emoji: "🧊", mdi: "mdi:cube-outline", category: "Trockenwaren & Konserven" },
+  // Getränke
+  { keys: ["wasser", "sprudel"], emoji: "💧", mdi: "mdi:cup-water", category: "Getränke" },
+  { keys: ["saft", "schorle"], emoji: "🧃", mdi: "mdi:cup", category: "Getränke" },
+  { keys: ["cola", "limo", "limonade"], emoji: "🥤", mdi: "mdi:bottle-soda", category: "Getränke" },
+  { keys: ["kaffee", "espresso"], emoji: "☕", mdi: "mdi:coffee", category: "Getränke" },
+  { keys: ["tee"], emoji: "🍵", mdi: "mdi:tea", category: "Getränke" },
+  { keys: ["bier"], emoji: "🍺", mdi: "mdi:beer", category: "Getränke" },
+  { keys: ["wein"], emoji: "🍷", mdi: "mdi:bottle-wine", category: "Getränke" },
+  { keys: ["sekt", "prosecco"], emoji: "🍾", mdi: "mdi:bottle-wine", category: "Getränke" },
+  // Trockenwaren & Konserven
+  { keys: ["nudel", "pasta", "spaghetti", "penne", "lasagne"], emoji: "🍝", mdi: "mdi:pasta", category: "Trockenwaren & Konserven" },
+  { keys: ["reis"], emoji: "🍚", mdi: "mdi:rice", category: "Trockenwaren & Konserven" },
+  { keys: ["müsli", "cornflakes"], emoji: "🥣", mdi: "mdi:bowl-mix", category: "Trockenwaren & Konserven" },
+  { keys: ["linse", "bohne", "erbse"], emoji: "🫘", mdi: "mdi:seed", category: "Trockenwaren & Konserven" },
+  { keys: ["nuss", "mandel", "cashew"], emoji: "🥜", mdi: "mdi:peanut", category: "Trockenwaren & Konserven" },
+  { keys: ["suppe", "brühe"], emoji: "🍲", mdi: "mdi:pot-steam", category: "Trockenwaren & Konserven" },
+  { keys: ["soße", "sauce", "ketchup", "senf", "mayonnaise", "mayo", "pesto"], emoji: "🥫", mdi: "mdi:bottle-tonic", category: "Trockenwaren & Konserven" },
+  { keys: ["pizza"], emoji: "🍕", mdi: "mdi:pizza", category: "Trockenwaren & Konserven" },
+  // Gewürze & Öle
+  { keys: ["zucker"], emoji: "🧊", mdi: "mdi:cube-outline", category: "Gewürze & Öle" },
+  { keys: ["salz", "pfeffer", "gewürz", "zimt", "curry", "kümmel", "muskat"], emoji: "🧂", mdi: "mdi:shaker-outline", category: "Gewürze & Öle" },
+  { keys: ["öl"], emoji: "🫒", mdi: "mdi:oil", category: "Gewürze & Öle" },
+  { keys: ["essig"], emoji: "🫙", mdi: "mdi:bottle-tonic", category: "Gewürze & Öle" },
+  // Süßes & Snacks
+  { keys: ["schokolade", "schoko"], emoji: "🍫", mdi: "mdi:candy-outline", category: "Süßes & Snacks" },
+  { keys: ["keks", "cookie"], emoji: "🍪", mdi: "mdi:cookie", category: "Süßes & Snacks" },
+  { keys: ["kuchen", "torte"], emoji: "🍰", mdi: "mdi:cupcake", category: "Süßes & Snacks" },
+  { keys: ["eis"], emoji: "🍨", mdi: "mdi:ice-cream", category: "Süßes & Snacks" },
+  { keys: ["marmelade", "honig", "konfitüre"], emoji: "🍯", mdi: "mdi:beehive-outline", category: "Süßes & Snacks" },
+  { keys: ["chips"], emoji: "🥔", mdi: "mdi:food-variant", category: "Süßes & Snacks" },
+  { keys: ["gummibärchen", "bonbon"], emoji: "🍬", mdi: "mdi:candy", category: "Süßes & Snacks" },
+  // Tier, Drogerie, Haushalt
+  { keys: ["katzenfutter", "hundefutter", "tierfutter", "katzenstreu"], emoji: "🐾", mdi: "mdi:dog-side", category: "Tierbedarf" },
+  { keys: ["toilettenpapier", "klopapier", "küchenrolle", "taschentuch", "taschentücher"], emoji: "🧻", mdi: "mdi:paper-roll", category: "Drogerie & Hygiene" },
+  { keys: ["zahnpasta", "zahnbürste"], emoji: "🪥", mdi: "mdi:tooth", category: "Drogerie & Hygiene" },
+  { keys: ["seife", "duschgel", "shampoo"], emoji: "🧼", mdi: "mdi:hand-wash", category: "Drogerie & Hygiene" },
+  { keys: ["spülmittel", "putzmittel", "reiniger", "schwamm"], emoji: "🧽", mdi: "mdi:spray-bottle", category: "Reinigung & Haushalt" },
+  { keys: ["waschmittel"], emoji: "🧴", mdi: "mdi:washing-machine", category: "Reinigung & Haushalt" },
+  { keys: ["müllbeutel", "müllsack"], emoji: "🗑️", mdi: "mdi:trash-can", category: "Reinigung & Haushalt" },
 ];
 
 const DEFAULT_ICON_BY_STYLE = { emoji: "🛒", mdi: "mdi:cart-outline" };
 const DEFAULT_CATEGORY = "Sonstiges";
+const DEFAULT_ICON_SENSOR = "sensor.grocery_icon_map_zuordnungen";
+
+// Bits aus TodoListEntityFeature (HA Core, components/todo/const.py)
+const TODO_CREATE = 1;
+const TODO_DELETE = 2;
+const TODO_UPDATE = 4;
+const TODO_SET_DESCRIPTION = 64;
 
 /** Rendert einen Icon-/Emoji-Wert in ein DOM-Element. */
 function renderIcon(value) {
@@ -174,107 +171,224 @@ function renderIcon(value) {
   return el;
 }
 
+// Zahl am Anfang: "2", "1,5", "1/2", "1 1/2", "½", "2-3", "¹/₂" (Mealie)
+const NUMBER = "[\\d¼½¾⅓⅔⅛⅜⅝⅞¹²³⁴-⁹₀-₉](?:[\\d\\s.,/⁄–¼½¾⅓⅔⅛⅜⅝⅞¹²³⁴-⁹₀-₉-]*[\\d¼½¾⅓⅔⅛⅜⅝⅞¹²³⁴-⁹₀-₉])?";
+const UNITS =
+  "kilogramm|gramm|kg|mg|g|milliliter|liter|ml|cl|dl|l|esslöffel|teelöffel|essl|teel|el|tl|" +
+  "prisen?|päckchen|packungen|packung|pakete?|pack|pck|pkg|pkt|dosen?|flaschen?|gläser|glas|becher|" +
+  "tüten?|beutel|netze?|bund|bd|zehen?|scheiben?|stücke?|stück|stk|st|stangen?|zweige?|blätter|blatt|" +
+  "tassen?|kisten?|kästen|kasten|rollen?|tafeln?|tuben?|würfel|handvoll|köpfe|kopf|knollen?|cups?|" +
+  "tablespoons?|teaspoons?|tbsp|tsp|ounces?|oz|pounds?|lbs?";
+const AMOUNT_RE = new RegExp(`^\\s*(${NUMBER}(?:\\s*[x×](?=\\s)|\\s*(?:${UNITS})\\.?(?=\\s)|(?=\\s)))\\s+(\\S.*)$`, "iu");
+
+/** Trennt die Menge vom Namen: "200 g Mehl" -> {amount: "200 g", name: "Mehl"}. */
+function splitAmount(summary) {
+  const text = (summary || "").trim();
+  const m = AMOUNT_RE.exec(text);
+  return m ? { amount: m[1].trim(), name: m[2].trim() } : { amount: "", name: text };
+}
+
+/** Kleinschreibung mit einheitlichen Umlauten ("Öl" = "Oel"). */
+function canon(text) {
+  return (text || "")
+    .toLowerCase()
+    .normalize("NFC")
+    .replace(/ä/g, "ae")
+    .replace(/ö/g, "oe")
+    .replace(/ü/g, "ue")
+    .replace(/ß/g, "ss");
+}
+
+/** Wie canon(), aber ohne Umlaut - für die Mehrzahl ("Äpfel" -> "apfel"). */
+function unumlaut(text) {
+  return canon((text || "").toLowerCase().normalize("NFC").replace(/ä/g, "a").replace(/ö/g, "o").replace(/ü/g, "u"));
+}
+
+const PLURAL_RE = /^(?:e|n|en|er|s|se|nen)?$/;
+
 /**
- * Bewertet alle Kandidaten-Stichwörter gegen den (bereits kleingeschriebenen)
- * Artikeltext und liefert den besten Treffer statt des ersten.
- *
- * Angelehnt an das Scoring-Prinzip aus rynecoop/ha-grocery-learning
- * (item_logic.category_for_term): mehrteilige/längere Stichwörter sind
- * spezifischer und gewinnen, ein zusätzlicher Bonus für einen Treffer am
- * ENDE des Artikeltextes bricht Gleichstände zugunsten des Grundworts -
- * im Deutschen sitzt das Grundwort bei Komposita meist am Wortende
- * ("Kirschtomate" -> "Tomate" statt "Kirsch", "Pilzsuppe" -> "Suppe"
- * statt "Pilz"), anders als im englischen Original (dort: letztes Token
- * der Phrase). Bei Punktgleichstand gewinnt der zuerst übergebene Eintrag.
- *
- * @param {string} n Bereits kleingeschriebener Artikeltext
- * @param {Iterable<any>} entries Kandidaten (z.B. Object.entries(mappings) oder ICON_RULES)
- * @param {(entry: any) => string[]} getKeys Liefert die zu prüfenden Stichwörter für einen Kandidaten
- * @returns {{entry: any, key: string}|null}
+ * Bewertet, wie gut ein Stichwort zu einem Wort passt (0 = gar nicht).
+ * Ganzes Wort > Grundwort am Ende ("Kirschtomaten") > Wortanfang
+ * ("Hähnchenbrust"). Mitten im Wort zählt nicht, sonst wird "Seife" zum Ei.
  */
-function bestKeyMatch(n, entries, getKeys) {
-  let best = null;
-  let bestKey = "";
-  let bestScore = -1;
-  for (const entry of entries) {
-    for (const rawKey of getKeys(entry)) {
-      const key = (rawKey || "").toLowerCase();
-      if (!key || !n.includes(key)) continue;
-      let score = key.length * 2;
-      if (n.endsWith(key)) score += 5; // Grundwort-Bonus (siehe oben)
-      if (score > bestScore) {
-        bestScore = score;
-        best = entry;
-        bestKey = key;
-      }
-    }
+function wordScore(word, key) {
+  if (word.startsWith(key) && PLURAL_RE.test(word.slice(key.length))) return 100;
+  // "ei" steckt am Ende zu vieler Wörter (Brei, Bäckerei) - nur ganzes Wort.
+  if (key !== "ei") {
+    const pos = word.lastIndexOf(key);
+    const minPrefix = key.length <= 3 ? 3 : 2;
+    if (pos >= minPrefix && PLURAL_RE.test(word.slice(pos + key.length))) return 80;
   }
-  return best ? { entry: best, key: bestKey } : null;
+  if (key.length >= 4 && word.startsWith(key)) return 30;
+  return 0;
+}
+
+/** Bestes Ergebnis eines Stichworts gegen alle Wörter eines Textes. */
+function matchScore(text, rawKey) {
+  const forms = [[canon(text), canon(rawKey).trim()]];
+  // Umlautfrei nur ab 4 Buchstaben, sonst würde "Alkohol" zu Öl.
+  if (rawKey.trim().length >= 4) forms.push([unumlaut(text), unumlaut(rawKey).trim()]);
+  let best = 0;
+  for (const [t, key] of forms) {
+    if (!key) continue;
+    const words = t.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const keyWords = key.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    if (keyWords.length > 1) {
+      if (` ${words.join(" ")} `.includes(` ${keyWords.join(" ")} `)) best = Math.max(best, 110);
+      continue;
+    }
+    words.forEach((word, i) => {
+      const score = wordScore(word, keyWords[0] || key);
+      // Kleiner Bonus fürs letzte Wort: "Orangen Saft" ist Saft.
+      if (score) best = Math.max(best, score + (i === words.length - 1 ? 3 : 0));
+    });
+  }
+  return best && best + Math.min(rawKey.trim().length, 20) / 2;
+}
+
+
+/** Zusätze nach Komma, Klammer oder "mit/in/für ..." zählen erst im zweiten Anlauf. */
+function mainPart(name) {
+  return name.split(/[,;(]|\s(?:mit|ohne|für|zum|zur|in|aus|von|oder)\s/i)[0].trim() || name;
+}
+
+function findBest(text, externalMappings) {
+  let best = null;
+  const consider = (score, hit) => {
+    if (score && (!best || score > best.score)) best = { score, ...hit };
+  };
+  for (const [label, value] of Object.entries(externalMappings || {})) {
+    const score = matchScore(text, label);
+    // Eigene Zuordnungen gehen bei ähnlicher Güte vor.
+    consider(score && score + 15, { label, value });
+  }
+  for (const rule of ICON_RULES) {
+    for (const key of rule.keys) consider(matchScore(text, key), { label: key, rule });
+  }
+  return best;
 }
 
 /**
- * Ermittelt Icon, Kategorie UND das zugrundeliegende Label für einen
- * Artikelnamen. Prüfreihenfolge: externe Zuordnung (Label -> {icon,
- * category} aus der Grocery-Icon-Map-Integration, falls vorhanden) ->
- * eingebaute Stichwortliste -> Standard. Bei mehreren passenden Stichwörtern
- * gewinnt jeweils das spezifischste (siehe bestKeyMatch), nicht einfach das
- * zuerst gefundene.
- * @returns {{icon: string, category: string, label: string}}
+ * Ermittelt Icon, Kategorie, Label und Menge für einen Listeneintrag.
+ * Verglichen wird ohne Menge ("2 TL Zimt" -> "Zimt"). Eigene Zuordnungen
+ * (Grocery-Icon-Map-Integration) haben Vorrang vor der eingebauten Tabelle.
  */
-function resolveItem(name, externalMappings, style) {
-  const n = (name || "").toLowerCase();
-
-  if (externalMappings) {
-    const match = bestKeyMatch(n, Object.entries(externalMappings), ([label]) => [label]);
-    if (match) {
-      const [label, value] = match.entry;
-      // Abwärtskompatibel: ältere Versionen speicherten nur einen reinen
-      // Icon-String je Label statt {icon, category}.
-      if (typeof value === "string") return { icon: value, category: label, label };
-      return { icon: value.icon, category: value.category || label, label };
-    }
-  }
-
-  const rules = style === "mdi" ? ICON_RULES_MDI : ICON_RULES_EMOJI;
-  const ruleMatch = bestKeyMatch(n, rules, (rule) => rule.keys);
-  if (ruleMatch) {
-    return { icon: ruleMatch.entry.icon, category: DEFAULT_CATEGORY, label: ruleMatch.key };
-  }
-
-  return {
+function resolveItem(summary, externalMappings, style) {
+  const { amount, name } = splitAmount(summary);
+  const best = findBest(mainPart(name), externalMappings) || findBest(name, externalMappings);
+  const fallback = {
     icon: DEFAULT_ICON_BY_STYLE[style] || DEFAULT_ICON_BY_STYLE.emoji,
     category: DEFAULT_CATEGORY,
-    label: name || "",
+    label: name,
+    name,
+    amount,
   };
+  if (!best) return fallback;
+
+  const { label } = best;
+  let { value } = best;
+  if (best.rule) {
+    // Hat der Nutzer dasselbe Produkt selbst zugeordnet ("Milch"), gilt sein
+    // Eintrag auch für die übrigen Stichwörter der Zeile ("Vollmilch").
+    const keys = new Set(best.rule.keys.map(canon));
+    const own = Object.entries(externalMappings || {}).find(([l]) => keys.has(canon(l).trim()));
+    // Label bleibt das erkannte Stichwort: Wer "Zimt" bearbeitet, soll eine
+    // neue Zuordnung anlegen und nicht seine für "Salz" umbenennen.
+    if (!own) {
+      return { ...fallback, icon: best.rule[style] || best.rule.emoji, category: best.rule.category, label };
+    }
+    value = own[1];
+  }
+  // Abwärtskompatibel: ältere Versionen speicherten nur einen Icon-String.
+  if (typeof value === "string") return { ...fallback, icon: value, category: label, label };
+  return { ...fallback, icon: value.icon, category: value.category || label, label };
 }
 
 // -----------------------------------------------------------------------
 // Custom Element
 // -----------------------------------------------------------------------
 class GroceryIconCard extends HTMLElement {
-  static getStubConfig() {
-    return { lists: [{ entity: "todo.einkaufsliste", name: "Liste" }] };
+  static getStubConfig(hass, entities) {
+    const all = entities || Object.keys((hass && hass.states) || {});
+    const first = all.find((id) => id.startsWith("todo."));
+    return { title: "Einkaufsliste", entities: first ? [first] : [] };
+  }
+
+  /** Visueller Editor aus HA-Bordmitteln (ha-form). */
+  static getConfigForm() {
+    const labels = {
+      title: "Titel",
+      entities: "Einkaufslisten",
+      default_view: "Startansicht",
+      icon_style: "Icon-Stil (ohne Integration)",
+      icon_sensor: "Sensor mit eigenen Zuordnungen (optional)",
+    };
+    const select = (options) => ({ select: { mode: "dropdown", options } });
+    return {
+      schema: [
+        { name: "title", selector: { text: {} } },
+        {
+          name: "entities",
+          required: true,
+          selector: { entity: { multiple: true, filter: { domain: "todo" } } },
+        },
+        {
+          name: "default_view",
+          selector: select([
+            { value: "flat", label: "Flach" },
+            { value: "category", label: "Nach Kategorie" },
+          ]),
+        },
+        {
+          name: "icon_style",
+          selector: select([
+            { value: "emoji", label: "Emoji" },
+            { value: "mdi", label: "MDI-Icons" },
+          ]),
+        },
+        { name: "icon_sensor", selector: { entity: { filter: { integration: "grocery_icon_map" } } } },
+      ],
+      computeLabel: (field) => labels[field.name] || field.name,
+      assertConfig: (config) => {
+        // Eigene Reiter-Namen kennt der Editor nicht - dann YAML anbieten.
+        if (config.lists) throw new Error("Karten mit 'lists' bitte per YAML bearbeiten");
+      },
+    };
   }
 
   setConfig(config) {
-    if (!config.lists || !config.lists.length) {
-      throw new Error("grocery-icon-card: bitte mindestens eine Liste unter 'lists' angeben");
+    const lists = [...(config.lists || []), ...(config.entities || [])].map((l) =>
+      typeof l === "string" ? { entity: l } : l
+    );
+    if (!lists.length || lists.some((l) => !l || !l.entity)) {
+      throw new Error("grocery-icon-card: bitte mindestens eine Liste unter 'entities' angeben");
     }
-    this._config = config;
+    this._config = { ...config, lists };
     this._activeIndex = 0;
     this._items = [];
-    this._lastMappingsSnapshot = null;
+    this._loading = true;
+    this._error = null;
+    clearTimeout(this._undoTimer);
 
     // Ansicht (flach/Kategorie) je Karte im Browser merken, damit sie nicht
     // bei jedem Neuladen (z.B. nach einem Update/Release) auf den
     // Config-Standard zurückspringt. Schlüssel anhand der konfigurierten
     // Listen, damit mehrere Karten mit unterschiedlichen Listen getrennte
     // Einstellungen behalten.
-    this._viewStorageKey = "gic-view:" + config.lists.map((l) => l.entity).join(",");
+    this._viewStorageKey = "gic-view:" + lists.map((l) => l.entity).join(",");
     const stored = this._readStoredView();
     this._groupByCategory = stored !== null ? stored : config.default_view === "category";
 
     this._buildDom();
+    this._subscribe();
+  }
+
+  connectedCallback() {
+    this._subscribe();
+  }
+
+  disconnectedCallback() {
+    this._unsubscribe();
   }
 
   _readStoredView() {
@@ -297,25 +411,60 @@ class GroceryIconCard extends HTMLElement {
   }
 
   set hass(hass) {
-    const first = !this._hass;
+    const old = this._hass;
     this._hass = hass;
+    if (!this._config) return;
+    if (!old) this._updateTabNames();
 
-    // Reagiert automatisch auf Änderungen am icon_sensor - egal ob durch
-    // eigenen Service-Call (langes Klicken), die Options-Flow-UI der
-    // Integration, oder irgendeine andere Quelle. Ohne das bliebe die Karte
-    // nach einer Bearbeitung auf altem Stand, bis irgendeine andere Aktion
-    // ein Neu-Rendern auslöst.
-    const entityId = this._config && this._config.icon_sensor;
-    if (entityId) {
-      const state = hass.states[entityId];
-      const snapshot = state ? JSON.stringify(state.attributes) : null;
-      if (!first && snapshot !== this._lastMappingsSnapshot && this._items.length) {
-        this._renderItems();
-      }
-      this._lastMappingsSnapshot = snapshot;
+    // Zustandsobjekte sind in HA unveränderlich, ein Vergleich der Referenz
+    // reicht. set hass() läuft bei jeder Zustandsänderung im ganzen Haus.
+    const sensor = this._iconSensorId();
+    if (old && sensor && old.states[sensor] !== hass.states[sensor]) this._renderItems();
+
+    const entity = this._activeEntity();
+    const offline = (h) => !h.states[entity] || h.states[entity].state === "unavailable";
+    if (!old) {
+      this._updateAddRow();
+      this._subscribe();
+    } else if (old.states[entity] !== hass.states[entity]) {
+      this._updateTabNames();
+      this._updateAddRow();
+      if (offline(old) !== offline(hass)) this._subscribe();
     }
+  }
 
-    if (first) this._fetchItems();
+  _activeEntity() {
+    return this._config.lists[this._activeIndex].entity;
+  }
+
+  _supports(feature) {
+    const state = this._hass && this._hass.states[this._activeEntity()];
+    return !!state && !!((state.attributes.supported_features || 0) & feature);
+  }
+
+  _iconSensorId() {
+    if (this._config.icon_sensor) return this._config.icon_sensor;
+    return this._hass && this._hass.states[DEFAULT_ICON_SENSOR] ? DEFAULT_ICON_SENSOR : null;
+  }
+
+  _updateTabNames() {
+    this._config.lists.forEach((list, idx) => {
+      const state = this._hass && this._hass.states[list.entity];
+      this._tabsEl.children[idx].textContent =
+        list.name || (state && state.attributes.friendly_name) || list.entity;
+    });
+  }
+
+  /** Blendet aus, was die Liste nicht kann (z. B. Notizen bei Mealie). */
+  _updateAddRow() {
+    this._addRowEl.style.display = this._supports(TODO_CREATE) ? "" : "none";
+    const notes = this._supports(TODO_SET_DESCRIPTION);
+    this._noteToggleEl.style.display = notes ? "" : "none";
+    if (!notes) {
+      this._noteInputEl.value = "";
+      this._noteInputEl.style.display = "none";
+      this._noteToggleEl.classList.remove("active");
+    }
   }
 
   getCardSize() {
@@ -323,7 +472,7 @@ class GroceryIconCard extends HTMLElement {
   }
 
   _iconStyle() {
-    const entityId = this._config.icon_sensor;
+    const entityId = this._iconSensorId();
     if (entityId && this._hass) {
       const state = this._hass.states[entityId];
       if (state && state.attributes.icon_style) return state.attributes.icon_style;
@@ -341,10 +490,15 @@ class GroceryIconCard extends HTMLElement {
     this._config.lists.forEach((list, idx) => {
       const btn = document.createElement("button");
       btn.className = "gic-tab" + (idx === this._activeIndex ? " active" : "");
+      btn.type = "button";
       btn.textContent = list.name || list.entity;
       btn.addEventListener("click", () => {
         this._activeIndex = idx;
-        this._fetchItems();
+        this._items = [];
+        this._loading = true;
+        this._hideToast();
+        this._updateAddRow();
+        this._subscribe();
       });
       tabs.appendChild(btn);
     });
@@ -438,6 +592,12 @@ class GroceryIconCard extends HTMLElement {
       .gic-item .gic-emoji { font-size:28px; line-height:1; }
       .gic-item span:not(.gic-emoji) { font-size:0.78em; color:var(--primary-text-color); word-break:break-word; }
       .gic-item .gic-note { font-size:0.68em; color:var(--secondary-text-color); font-style:italic; }
+      .gic-item:focus-visible { outline:2px solid var(--primary-color); }
+      .gic-item { touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+      .gic-toast { position:sticky; bottom:8px; margin:0 16px 12px; padding:8px 12px; border-radius:8px; display:flex;
+                   align-items:center; justify-content:space-between; gap:8px; font-size:0.9em;
+                   background:var(--primary-text-color); color:var(--card-background-color); }
+      .gic-toast button { border:none; background:none; color:inherit; font-weight:bold; padding:8px; cursor:pointer; }
       .gic-empty { padding:16px; text-align:center; color:var(--secondary-text-color); }
       .gic-overlay { position:absolute; inset:0; background:rgba(0,0,0,0.5); display:flex;
                      align-items:center; justify-content:center; z-index:10; border-radius:inherit; }
@@ -465,29 +625,109 @@ class GroceryIconCard extends HTMLElement {
 
     this._tabsEl = tabs;
     this._containerEl = container;
+    this._addRowEl = addRow;
+    this._noteToggleEl = noteToggle;
+    this._noteInputEl = noteInput;
+    this._cardEl = card;
+    this._toastEl = null;
+    this._updateTabNames();
+    this._updateAddRow();
   }
 
   _externalMappings() {
-    const entityId = this._config.icon_sensor;
+    const entityId = this._iconSensorId();
     if (!entityId || !this._hass) return null;
     const state = this._hass.states[entityId];
     if (!state) return null;
     return state.attributes.mappings || null;
   }
 
-  async _fetchItems() {
-    if (!this._hass || !this._config) return;
+  /**
+   * Abonniert die aktive Liste. HA schickt sofort den Stand und danach jede
+   * Änderung, egal ob per Sprache, am anderen Handy oder in Mealie.
+   */
+  async _subscribe() {
+    this._unsubscribe();
+    if (!this._hass || !this._config || !this.isConnected) return;
     Array.from(this._tabsEl.children).forEach((btn, idx) => {
       if (idx < this._config.lists.length) btn.classList.toggle("active", idx === this._activeIndex);
     });
-    const entity = this._config.lists[this._activeIndex].entity;
+    const entity = this._activeEntity();
+    const token = (this._subToken = {});
     try {
-      const res = await this._hass.callWS({ type: "todo/item/list", entity_id: entity });
-      this._items = (res.items || []).filter((i) => i.status !== "completed");
+      const unsub = await this._hass.connection.subscribeMessage(
+        (msg) => {
+          if (this._subToken !== token) return;
+          this._loading = false;
+          this._error = null;
+          this._items = (msg.items || []).filter((i) => i.status !== "completed");
+          this._renderItems();
+        },
+        { type: "todo/item/subscribe", entity_id: entity }
+      );
+      // Inzwischen Reiter gewechselt oder Karte entfernt: gleich wieder abmelden.
+      if (this._subToken === token) this._unsub = unsub;
+      else this._safeUnsub(unsub);
     } catch (e) {
+      if (this._subToken !== token) return;
+      this._loading = false;
       this._items = [];
+      this._error = `Liste ${entity} ist nicht erreichbar`;
+      this._renderItems();
     }
-    this._renderItems();
+  }
+
+  _unsubscribe() {
+    this._subToken = null;
+    if (this._unsub) this._safeUnsub(this._unsub);
+    this._unsub = null;
+  }
+
+  _safeUnsub(unsub) {
+    // Schlägt fehl, wenn die Verbindung schon weg ist - dann ist nichts zu tun.
+    Promise.resolve()
+      .then(unsub)
+      .catch(() => {});
+  }
+
+  /** Führt einen Dienstaufruf aus und zeigt Fehler in der Karte an. */
+  async _call(domain, service, data) {
+    try {
+      await this._hass.callService(domain, service, data);
+      return true;
+    } catch (e) {
+      this._showToast(`Fehlgeschlagen: ${(e && e.message) || "unbekannter Fehler"}`);
+      return false;
+    }
+  }
+
+  _showToast(text, actionText, action) {
+    this._hideToast();
+    const toast = document.createElement("div");
+    toast.className = "gic-toast";
+    toast.setAttribute("role", "status");
+    const label = document.createElement("span");
+    label.textContent = text;
+    toast.appendChild(label);
+    if (action) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = actionText;
+      btn.addEventListener("click", () => {
+        this._hideToast();
+        action();
+      });
+      toast.appendChild(btn);
+    }
+    this._cardEl.appendChild(toast);
+    this._toastEl = toast;
+    this._undoTimer = setTimeout(() => this._hideToast(), 6000);
+  }
+
+  _hideToast() {
+    clearTimeout(this._undoTimer);
+    if (this._toastEl) this._toastEl.remove();
+    this._toastEl = null;
   }
 
   _makeTile(item) {
@@ -496,8 +736,14 @@ class GroceryIconCard extends HTMLElement {
     tile.className = "gic-item";
     tile.appendChild(renderIcon(resolved.icon));
     const label = document.createElement("span");
-    label.textContent = item.summary;
+    label.textContent = resolved.name;
     tile.appendChild(label);
+    if (resolved.amount) {
+      const amount = document.createElement("span");
+      amount.className = "gic-note gic-amount";
+      amount.textContent = resolved.amount;
+      tile.appendChild(amount);
+    }
     if (item.description) {
       const note = document.createElement("span");
       note.className = "gic-note";
@@ -510,7 +756,18 @@ class GroceryIconCard extends HTMLElement {
     // "click", um Doppelauslösung zu vermeiden.
     let pressTimer = null;
     let longPressFired = false;
-    tile.addEventListener("pointerdown", () => {
+    let pressed = false;
+    tile.tabIndex = 0;
+    tile.setAttribute("role", "button");
+    tile.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      this._toggleItem(item, resolved.name);
+    });
+    tile.addEventListener("contextmenu", (e) => e.preventDefault());
+    tile.addEventListener("pointerdown", (e) => {
+      if (e.button) return;
+      pressed = true;
       longPressFired = false;
       pressTimer = setTimeout(() => {
         longPressFired = true;
@@ -518,11 +775,13 @@ class GroceryIconCard extends HTMLElement {
       }, 500);
     });
     const cancelPress = () => {
+      pressed = false;
       if (pressTimer) clearTimeout(pressTimer);
     };
     tile.addEventListener("pointerup", () => {
+      const tapped = pressed && !longPressFired;
       cancelPress();
-      if (!longPressFired) this._toggleItem(item);
+      if (tapped) this._toggleItem(item, resolved.name);
     });
     tile.addEventListener("pointerleave", cancelPress);
     tile.addEventListener("pointercancel", cancelPress);
@@ -536,9 +795,9 @@ class GroceryIconCard extends HTMLElement {
    * Setzt icon_sensor voraus - ohne Integration gibt es nichts zu speichern.
    */
   _openEditDialog(resolved) {
-    if (!this._config.icon_sensor) {
+    if (!this._iconSensorId()) {
       alert(
-        "Bearbeiten braucht die Grocery-Icon-Map-Integration (icon_sensor in der Karten-Config)."
+        "Bearbeiten braucht die Grocery-Icon-Map-Integration."
       );
       return;
     }
@@ -576,10 +835,8 @@ class GroceryIconCard extends HTMLElement {
       // Immer das ursprüngliche Label löschen, nicht den ggf. inzwischen
       // editierten Feldinhalt - sonst würde bei getippten Änderungen ein nie
       // existierendes Label "gelöscht" (No-op) statt der echten Zuordnung.
-      await this._hass.callService("grocery_icon_map", "remove_mapping", {
-        label: originalLabel,
-      });
-      this._closeDialog(overlay);
+      const ok = await this._call("grocery_icon_map", "remove_mapping", { label: originalLabel });
+      if (ok) this._closeDialog(overlay);
     });
 
     const cancelBtn = document.createElement("button");
@@ -598,16 +855,14 @@ class GroceryIconCard extends HTMLElement {
       // sie parallel bestehen und kann die neue durch das Scoring weiterhin
       // ausstechen ("Rename" hatte dadurch scheinbar keine Wirkung).
       if (hadExistingMapping && label !== originalLabel) {
-        await this._hass.callService("grocery_icon_map", "remove_mapping", {
-          label: originalLabel,
-        });
+        await this._call("grocery_icon_map", "remove_mapping", { label: originalLabel });
       }
-      await this._hass.callService("grocery_icon_map", "set_mapping", {
+      const ok = await this._call("grocery_icon_map", "set_mapping", {
         label,
         icon,
         category: getCategory() || "Sonstiges",
       });
-      this._closeDialog(overlay);
+      if (ok) this._closeDialog(overlay);
     });
 
     actions.appendChild(deleteBtn);
@@ -704,7 +959,7 @@ class GroceryIconCard extends HTMLElement {
     if (!this._items.length) {
       const empty = document.createElement("div");
       empty.className = "gic-empty";
-      empty.textContent = "Liste ist leer";
+      empty.textContent = this._loading ? "Lädt …" : this._error || "Liste ist leer";
       this._containerEl.appendChild(empty);
       return;
     }
@@ -743,31 +998,42 @@ class GroceryIconCard extends HTMLElement {
     });
   }
 
-  async _toggleItem(item) {
-    const entity = this._config.lists[this._activeIndex].entity;
-    await this._hass.callService("todo", "update_item", {
-      entity_id: entity,
-      item: item.uid || item.summary,
-      status: "completed",
-    });
-    this._fetchItems();
+  /**
+   * Hakt einen Artikel ab. Listen ohne "Aktualisieren" (nur Löschen) werden
+   * unterstützt, indem der Eintrag entfernt wird.
+   */
+  async _toggleItem(item, name) {
+    const entity = this._activeEntity();
+    const ref = item.uid || item.summary;
+    if (!this._supports(TODO_UPDATE)) {
+      if (!this._supports(TODO_DELETE)) {
+        this._showToast("Diese Liste lässt sich nur ansehen");
+      } else if (await this._call("todo", "remove_item", { entity_id: entity, item: ref })) {
+        this._showToast(`${name} entfernt`);
+      }
+      return;
+    }
+    const setStatus = (status) =>
+      this._call("todo", "update_item", { entity_id: entity, item: ref, status });
+    if (await setStatus("completed")) {
+      this._showToast(`${name} abgehakt`, "Rückgängig", () => setStatus("needs_action"));
+    }
   }
 
   async _addItem(input, noteInput, noteToggle) {
     const value = input.value.trim();
     if (!value) return;
     const note = noteInput ? noteInput.value.trim() : "";
-    const entity = this._config.lists[this._activeIndex].entity;
+    const entity = this._activeEntity();
     const data = { entity_id: entity, item: value };
-    if (note) data.description = note;
-    await this._hass.callService("todo", "add_item", data);
+    if (note && this._supports(TODO_SET_DESCRIPTION)) data.description = note;
+    if (!(await this._call("todo", "add_item", data))) return; // Eingabe behalten
     input.value = "";
     if (noteInput) {
       noteInput.value = "";
       noteInput.style.display = "none";
     }
     if (noteToggle) noteToggle.classList.remove("active");
-    this._fetchItems();
   }
 }
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.6.0
+
+**Hinweis:** Bisher nur automatisch getestet (Integration in Home Assistant 2026.10.4, Karte mit simulierten Listen), noch nicht in einer echten Installation. Vor dem Update ein Backup anlegen.
+
+- Neu: funktioniert mit jeder `todo`-Liste, egal aus welcher Integration. Die Karte fragt ab, was eine Liste kann, und blendet den Rest aus
+- Fix: Notiz bei Mealie führte zu einem Fehler (Mealie-Listen haben kein Notizfeld) - der Notiz-Schalter erscheint jetzt nur, wo es geht
+- Neu: Mengen werden erkannt ("200 g Mehl" -> Symbol für Mehl, Menge klein darunter), auch Brüche und Einheiten aus Mealie
+- Neu: Änderungen erscheinen sofort, auch per Sprache, vom anderen Handy oder aus Mealie (vorher erst nach Neuladen)
+- Neu: "Rückgängig" nach dem Abhaken, Fehlermeldungen in der Karte statt stillem Scheitern
+- Neu: visueller Editor, `entities:` als kurze Schreibweise. `lists:` mit eigenen Namen gilt weiter
+- Neu: der Sensor der Integration wird selbst gefunden, `icon_sensor` ist nur noch bei umbenanntem Sensor nötig
+- Besseres Matching: Mehrzahl mit Umlaut ("Äpfel"), keine Treffer mitten im Wort mehr ("Seife" war ein Ei, "Speisestärke" ein Eis), deutlich mehr Lebensmittel, eingebaute Tabelle mit Kategorien
+- Zuordnungen werden nicht mehr in der Verlaufsdatenbank gespeichert
+
 ## v1.5.2
 
 - Fix: v1.5.1 löste das Cache-Problem nur teilweise - die Versionsnummer steckte lediglich im Query-String (`?v=...`), der registrierte Pfad selbst blieb über alle Releases identisch. Ein Proxy/CDN, der beim Cachen die Query-String ignoriert (beobachtet über HA Cloud / Nabu-Casa-Remote-Zugriff), konnte dadurch weiterhin eine unter diesem Pfad zwischengespeicherte alte Karten-Version ausliefern - auch bei frisch eingerichteten Instanzen ohne eigenes Zutun. Die Versionsnummer steckt jetzt direkt im Dateipfad selbst (`grocery-icon-card-<version>.js`), wodurch jedes Release eine vollständig neue, eindeutige URL bekommt.
