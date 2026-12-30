@@ -27,6 +27,8 @@ class GroceryIconMapSensor(SensorEntity):
     _attr_name = "Zuordnungen"
     _attr_icon = "mdi:cart-outline"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    # Nur für die Karte gedacht, muss nicht bei jeder Änderung in die Datenbank.
+    _unrecorded_attributes = frozenset({"mappings"})
 
     def __init__(self, entry: ConfigEntry) -> None:
         self._entry = entry

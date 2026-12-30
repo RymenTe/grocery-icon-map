@@ -37,18 +37,28 @@ automatisch neu geladen.
 
 ## Karte einbinden
 
+Am einfachsten im visuellen Editor (Karte hinzufügen → "Grocery Icon Card").
+Als YAML:
+
 ```yaml
 type: custom:grocery-icon-card
-icon_sensor: sensor.grocery_icon_map_zuordnungen
-lists:
-  - entity: todo.einkaufsliste
-    name: Bring
-  - entity: todo.mealie_einkaufsliste
-    name: Mealie
+title: Einkaufsliste
+entities:            # jede todo-Entität, egal aus welcher Integration
+  - todo.einkaufsliste
+  - todo.mealie_einkaufsliste
 ```
 
-`icon_sensor` ist optional – ohne ihn nutzt die Karte ihre eingebaute
-Stichwortliste als Fallback.
+Eigene Reiter-Namen gehen weiter mit `lists:` (`entity` + `name` je Eintrag).
+
+| Liste kann | Karte zeigt |
+|---|---|
+| Hinzufügen | Eingabezeile |
+| Notizen (z. B. Bring!, nicht Mealie) | Notiz-Schalter 📝 |
+| Ändern | Abhaken mit "Rückgängig" |
+| nur Löschen | Antippen entfernt den Eintrag |
+
+`icon_sensor` ist nur nötig, wenn der Sensor der Integration umbenannt wurde.
+Ohne Integration nutzt die Karte ihre eingebaute Stichwortliste.
 
 ## Eigenständige Karte ohne Integration
 
